@@ -14,14 +14,8 @@ export interface Expense {
   isRecurring?: boolean;
   recurringDay?: number;
   tags?: string[];
+  sentiment?: "worth" | "regret" | null;  // Worth-it / Regret meter
   createdAt: string;
-  // V5 fields (optional for backward compat)
-  categoryId?: string;         // new category system ID
-  subcategoryId?: string;
-  parentCategory?: string;     // parent category ID for grouping
-  classification?: string;     // expense | income | transfer | investment | savings | credit_card_bill | loan_emi | lending | borrowing
-  linkedCommitmentId?: string; // links to a recurring commitment
-  linkedLoanId?: string;       // links to a loan record
 }
 
 export interface FriendSplit {
@@ -42,6 +36,10 @@ export interface Settings {
   reminderEnabled: boolean;
   defaultPaymentMode: string;
   hiddenHomeSections?: string[];  // V5: sections user has hidden
+  upiId?: string;
+  monthlyIncome?: number;
+  insightMode?: "roast" | "coach" | "off";
+  excludeFixedFromDaily?: boolean;
 }
 
 // ── V5: Recurring Commitments ──

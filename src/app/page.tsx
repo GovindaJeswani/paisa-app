@@ -6,13 +6,17 @@ import {
   Plus, Calendar, ChevronLeft, ChevronRight, X, Trash2, ArrowDown, ArrowUp,
   LayoutGrid, List, Clock, MessageSquare, Check, Loader2, Sun, Moon,
   TrendingUp, TrendingDown, Target, RotateCcw, LogIn, LogOut, Cloud, CloudOff, RefreshCw,
-  Search, Settings, CreditCard, Repeat, Download, Camera, ChevronDown, Users,
+  Search, Settings, CreditCard, Repeat, Download, Camera, ChevronDown, Users, Sparkles, Hash, ThumbsUp, ThumbsDown, Upload,
 } from "lucide-react";
-import { db, guessCategory, isIncomeKeyword, QUICK_CATEGORIES, CATEGORIES, getCategoryEmoji, getCategoryName, normalizeCategoryForChart, initSettings, getSettings, PAYMENT_MODES, FUN_FACTS, type Expense, type FriendSplit } from "@/lib/db";
+import { db, guessCategory, isIncomeKeyword, QUICK_CATEGORIES, CATEGORIES, getCategoryEmoji, getCategoryName, normalizeCategoryForChart, initSettings, getSettings, PAYMENT_MODES, FUN_FACTS, type Expense, type FriendSplit, type Settings as SettingsType } from "@/lib/db";
 import { cn, formatMoney, formatTime12, getGreeting, toDateStr, friendlyDate } from "@/lib/utils";
 import { signInWithGoogle, signOutUser, onAuthChange, getCurrentUser, syncToCloud, syncFromCloud, syncExpenseToCloud, deleteExpenseFromCloud, listenToCloudChanges, isFirebaseConfigured, checkRedirectResult } from "@/lib/firebase";
 import { FriendSplitSection } from "@/components/splits";
 import { ReportSheet } from "@/components/report";
+import { VoiceInput } from "@/components/voice-input";
+import { AIInsights } from "@/components/ai-insights";
+import { SpendingHeatmap } from "@/components/heatmap";
+import { PaisaWrapped } from "@/components/wrapped";
 import { CommitmentHomeSummary, AddCommitmentSheet } from "@/components/commitments";
 import { LendingHomeSummary } from "@/components/lending";
 import { InvestmentSheet } from "@/components/investments";
@@ -54,6 +58,7 @@ export default function Home() {
   const [showSearch, setShowSearch] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [showWrapped, setShowWrapped] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
   const [showCommitment, setShowCommitment] = useState(false);
   const [showInvestments, setShowInvestments] = useState(false);
@@ -100,7 +105,7 @@ export default function Home() {
 
   return (
     <>
-      {tab === "home" ? <HomeTab onSMS={() => setShowSMS(true)} onSearch={() => setShowSearch(true)} onSettings={() => setShowSettings(true)} onReport={() => setShowReport(true)} onInvestments={() => setShowInvestments(true)} onWeeklyAnalytics={() => setShowWeeklyAnalytics(true)} onCommitment={() => setShowCommitment(true)} user={user} syncing={syncing} onSync={handleSync} /> : <CalendarTab />}
+      {tab === "home" ? <HomeTab onSMS={() => setShowSMS(true)} onSearch={() => setShowSearch(true)} onSettings={() => setShowSettings(true)} onReport={() => setShowReport(true)} onInvestments={() => setShowInvestments(true)} onWeeklyAnalytics={() => setShowWeeklyAnalytics(true)} onCommitment={() => setShowCommitment(true)} onWrapped={() => setShowWrapped(true)} user={user} syncing={syncing} onSync={handleSync} /> : <CalendarTab />}
 
       {/* Bottom nav */}
       <nav className="sticky bottom-0 border-t border-border bg-surface/80 backdrop-blur-xl flex safe-b">
@@ -129,6 +134,7 @@ export default function Home() {
       {showSearch && <SearchSheet onClose={() => setShowSearch(false)} />}
       {showSettings && <SettingsSheet onClose={() => setShowSettings(false)} />}
       {showReport && <ReportSheet onClose={() => setShowReport(false)} />}
+      {showWrapped && <PaisaWrapped onClose={() => setShowWrapped(false)} monthDate={new Date()} />}
       {showCommitment && <AddCommitmentSheet onClose={() => setShowCommitment(false)} />}
       {showInvestments && <InvestmentSheet onClose={() => setShowInvestments(false)} />}
       {showWeeklyAnalytics && <WeeklyAnalyticsSheet onClose={() => setShowWeeklyAnalytics(false)} />}
@@ -182,7 +188,6 @@ const MONEY_TIPS = [
   "📱 Uninstall shopping apps for a week",
   "💸 Your biggest expense is the one you don't track",
   "🌙 Sleep on big purchases. Morning brain is smarter",
-  "🎮 Free fun exists: parks, YouTube, open-source games",
   "💪 Money fitness = consistency, not intensity",
   "🏠 Rent should be ≤30% of your income",
   "⛽ Combine errands. Save fuel money",
@@ -197,20 +202,6 @@ const MONEY_TIPS = [
   "🛍️ 'Sale' doesn't mean 'save'. It means 'spend'",
   "🧊 The best budget is the one you actually follow",
 ];
-
-function DailyTip() {
-  // Rotate every 4 hours (6 tips per day)
-  const hourSlot = Math.floor(Date.now() / (4 * 60 * 60 * 1000));
-  const allTips = [...MONEY_TIPS, ...FUN_FACTS.map((f) => f)];
-  const tip = allTips[hourSlot % allTips.length];
-
-  return (
-    <div className="mt-3 rounded-xl bg-orange-bg/50 border border-orange/10 p-2.5 flex items-center gap-2.5">
-      <span className="text-base">{tip.slice(0, 2)}</span>
-      <p className="text-[11px] text-text2 leading-relaxed flex-1">{tip.slice(2).trim()}</p>
-    </div>
-  );
-}
 
 function CollapsibleDay({ date, items, daySpent, dayIncome, defaultOpen }: {
   date: string; items: Expense[]; daySpent: number; dayIncome: number; defaultOpen: boolean;
@@ -238,7 +229,7 @@ function CollapsibleDay({ date, items, daySpent, dayIncome, defaultOpen }: {
   );
 }
 
-function HomeTab({ onSMS, onSearch, onSettings, onReport, onInvestments, onWeeklyAnalytics, onCommitment, user, syncing, onSync }: { onSMS: () => void; onSearch: () => void; onSettings: () => void; onReport: () => void; onInvestments: () => void; onWeeklyAnalytics: () => void; onCommitment: () => void; user: User | null; syncing: boolean; onSync: () => void }) {
+function HomeTab({ onSMS, onSearch, onSettings, onReport, onInvestments, onWeeklyAnalytics, onCommitment, onWrapped, user, syncing, onSync }: { onSMS: () => void; onSearch: () => void; onSettings: () => void; onReport: () => void; onInvestments: () => void; onWeeklyAnalytics: () => void; onCommitment: () => void; onWrapped: () => void; user: User | null; syncing: boolean; onSync: () => void }) {
   const now = new Date();
   const [sortOrder, setSortOrder] = useState<"time" | "amount_high" | "amount_low">("time");
   const [filterCat, setFilterCat] = useState<string | null>(null);
@@ -466,7 +457,22 @@ function HomeTab({ onSMS, onSearch, onSettings, onReport, onInvestments, onWeekl
       </div>
 
       {/* Daily money tip */}
-      <DailyTip />
+
+      {/* AI Roast/Coach insight */}
+      <AIInsights expenses={expenses} todayStr={todayStr} />
+
+      {/* Paisa Wrapped trigger */}
+      {expenses.length >= 10 && (
+        <button onClick={onWrapped}
+          className="mt-3 w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 p-3 text-left hover:opacity-90 transition-opacity">
+          <Sparkles size={18} className="text-white shrink-0" />
+          <div className="flex-1">
+            <p className="text-[12px] font-bold text-white">Paisa Wrapped</p>
+            <p className="text-[10px] text-white/60">Your monthly spending story ✨</p>
+          </div>
+          <ChevronRight size={14} className="text-white/50" />
+        </button>
+      )}
 
       {/* 7-day bar chart */}
       {monthExpenses.length > 0 && (
@@ -1195,10 +1201,11 @@ function AddExpenseSheet({ onClose }: { onClose: () => void }) {
 
               <div>
                 <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-1 block">What was it for?</label>
-                <div className="relative">
-                  <input type="text" value={desc} onChange={(e) => setDesc(e.target.value)}
-                    onFocus={() => setDescFocused(true)} onBlur={() => setTimeout(() => setDescFocused(false), 200)}
-                    placeholder={isIncome ? "e.g. Salary, Freelance, Cashback" : "e.g. Evening snacks, Uber, Coffee"}
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input type="text" value={desc} onChange={(e) => setDesc(e.target.value)}
+                      onFocus={() => setDescFocused(true)} onBlur={() => setTimeout(() => setDescFocused(false), 200)}
+                      placeholder={isIncome ? "e.g. Salary, Freelance" : "e.g. Chai 30, Uber office"}
                     className="w-full rounded-xl border border-border bg-surface2 px-4 py-3 text-sm text-text outline-none focus:border-accent focus:ring-2 focus:ring-accent/20" />
                   {descFocused && descSuggestions.length > 0 && (
                     <div className="absolute top-full left-0 right-0 z-10 mt-1 rounded-xl border border-border bg-surface shadow-lg max-h-32 overflow-y-auto">
@@ -1213,6 +1220,8 @@ function AddExpenseSheet({ onClose }: { onClose: () => void }) {
                       ))}
                     </div>
                   )}
+                </div>
+                  <VoiceInput onResult={(text) => setDesc(text)} className="h-11 w-11 shrink-0" />
                 </div>
                 {desc.trim() && (
                   <div className="mt-1.5 flex items-center gap-1.5 text-xs text-text2 anim-fade">
@@ -1518,51 +1527,69 @@ function SearchSheet({ onClose }: { onClose: () => void }) {
 // SETTINGS SHEET — Budget, reminders, export, payment mode
 // ════════════════════════════════════════════════════════
 
+
 function SettingsSheet({ onClose }: { onClose: () => void }) {
   const settings = useLiveQuery(() => db.settings.get("default"));
   const [budget, setBudget] = useState("");
+  const [income, setIncome] = useState("");
+  const [upiId, setUpiId] = useState("");
+  const [insightMode, setInsightMode] = useState<"roast"|"coach"|"off">("roast");
+  const [excludeFixed, setExcludeFixed] = useState(false);
   const [exported, setExported] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   useEffect(() => {
-    if (settings?.monthlyBudget) setBudget(String(settings.monthlyBudget));
+    if (settings) {
+      if (settings.monthlyBudget) setBudget(String(settings.monthlyBudget));
+      if (settings.monthlyIncome) setIncome(String(settings.monthlyIncome));
+      if (settings.upiId) setUpiId(settings.upiId);
+      if (settings.insightMode) setInsightMode(settings.insightMode);
+      if (settings.excludeFixedFromDaily) setExcludeFixed(settings.excludeFixedFromDaily);
+    }
   }, [settings]);
 
-  const handleSaveBudget = async () => {
-    const amt = parseFloat(budget) || 0;
-    await db.settings.update("default", { monthlyBudget: amt });
-  };
+  const save = async (updates: Record<string, unknown>) => { await db.settings.update("default", updates as never); };
 
   const handleExportCSV = async () => {
     const expenses = await db.expenses.orderBy("date").reverse().toArray();
-    const headers = "Date,Time,Description,Category,Amount,Type,Payment Mode,Location\n";
-    const rows = expenses.map((e) =>
-      `${e.date},${e.time},"${e.description}","${getCategoryName(e.category)}",${e.amount},${e.type},${e.paymentMode || "upi"},${e.location || ""}`
-    ).join("\n");
-    const csv = headers + rows;
+    const csv = "Date,Time,Description,Category,Amount,Type,Payment,Location\n" +
+      expenses.map(e => `${e.date},${e.time},"${e.description}","${getCategoryName(e.category)}",${e.amount},${e.type},${e.paymentMode||"upi"},"${e.location||""}"`).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `paisa-expenses-${toDateStr(new Date())}.csv`; a.click();
-    URL.revokeObjectURL(url);
-    setExported(true);
-    setTimeout(() => setExported(false), 2000);
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `paisa-${toDateStr(new Date())}.csv`; a.click(); URL.revokeObjectURL(url);
+    setExported(true); setTimeout(() => setExported(false), 2000);
   };
 
   const handleExportJSON = async () => {
-    const data = { expenses: await db.expenses.toArray(), settings: await db.settings.toArray(), exportedAt: new Date().toISOString() };
+    const data = { expenses: await db.expenses.toArray(), splits: await db.splits.toArray(), settings: await db.settings.toArray(), exportedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `paisa-backup-${toDateStr(new Date())}.json`; a.click();
-    URL.revokeObjectURL(url);
-    setExported(true);
-    setTimeout(() => setExported(false), 2000);
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `paisa-backup-${toDateStr(new Date())}.json`; a.click(); URL.revokeObjectURL(url);
+    setExported(true); setTimeout(() => setExported(false), 2000);
+  };
+
+  const handleImportJSON = () => {
+    const input = document.createElement("input"); input.type = "file"; input.accept = ".json";
+    input.onchange = async (ev) => {
+      const file = (ev.target as HTMLInputElement).files?.[0]; if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.expenses) await db.expenses.bulkPut(data.expenses);
+        if (data.splits) await db.splits.bulkPut(data.splits);
+        setExported(true); setTimeout(() => setExported(false), 2000);
+      } catch { alert("Invalid backup file"); }
+    };
+    input.click();
+  };
+
+  const handleClearAll = async () => {
+    await db.expenses.clear(); await db.splits.clear();
+    await db.settings.update("default", { monthlyBudget: 0, monthlyIncome: 0, upiId: "" });
+    setShowClearConfirm(false); onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-surface shadow-xl anim-up max-h-[85vh] overflow-y-auto">
+      <div className="absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-2xl bg-surface shadow-xl anim-up max-h-[85vh] overflow-y-auto">
         <div className="flex justify-center py-2"><div className="h-1 w-10 rounded-full bg-border" /></div>
         <div className="px-5 pb-8 space-y-5">
           <div className="flex items-center justify-between">
@@ -1570,49 +1597,98 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
             <button onClick={onClose} className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-surface2"><X size={18} className="text-text2" /></button>
           </div>
 
-          {/* Monthly budget */}
+          {/* Budget */}
           <div>
-            <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-1 block">Monthly Budget Limit</label>
+            <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-1 block">Monthly Budget</label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text3 font-bold">₹</span>
-                <input type="number" value={budget} onChange={(e) => setBudget(e.target.value)}
-                  placeholder="e.g. 15000"
+                <input type="number" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="15000"
                   className="w-full rounded-xl border border-border bg-surface2 pl-7 pr-3 py-2.5 text-sm font-bold text-text outline-none focus:border-accent tabular-nums" />
               </div>
-              <button onClick={handleSaveBudget} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">Save</button>
+              <button onClick={() => save({ monthlyBudget: parseFloat(budget) || 0 })} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">Save</button>
             </div>
-            <p className="text-[10px] text-text3 mt-1">Set to 0 to hide the budget bar</p>
           </div>
 
-          {/* Export */}
+          {/* Monthly Income */}
           <div>
-            <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-2 block">Export Data</label>
+            <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-1 block">Monthly Income (optional)</label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text3 font-bold">₹</span>
+                <input type="number" value={income} onChange={(e) => setIncome(e.target.value)} placeholder="30000"
+                  className="w-full rounded-xl border border-border bg-surface2 pl-7 pr-3 py-2.5 text-sm font-bold text-text outline-none focus:border-accent tabular-nums" />
+              </div>
+              <button onClick={() => save({ monthlyIncome: parseFloat(income) || 0 })} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">Save</button>
+            </div>
+            <p className="text-[10px] text-text3 mt-1">Used to show cost in &quot;hours of work&quot;</p>
+          </div>
+
+          {/* UPI ID */}
+          <div>
+            <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-1 block">Your UPI ID</label>
+            <div className="flex gap-2">
+              <input type="text" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@upi"
+                className="flex-1 rounded-xl border border-border bg-surface2 px-3 py-2.5 text-sm text-text outline-none focus:border-accent" />
+              <button onClick={() => save({ upiId })} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">Save</button>
+            </div>
+            <p className="text-[10px] text-text3 mt-1">Auto-fills payment links in friend splits</p>
+          </div>
+
+          {/* Insight Mode */}
+          <div>
+            <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-1.5 block">Insight Mode</label>
+            <div className="flex rounded-xl border border-border overflow-hidden">
+              {([["roast","🔥 Roast"],["coach","🧘 Coach"],["off","Off"]] as const).map(([val, label]) => (
+                <button key={val} onClick={() => { setInsightMode(val); save({ insightMode: val }); }}
+                  className={cn("flex-1 py-2.5 text-xs font-bold transition-colors",
+                    insightMode === val ? (val === "roast" ? "bg-orange-bg text-orange" : val === "coach" ? "bg-green-bg text-green" : "bg-surface2 text-text3") : "text-text3")}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Exclude fixed costs */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-text">Exclude Rent/EMI from daily budget</p>
+              <p className="text-[10px] text-text3">Fixed costs won&apos;t inflate your daily spending</p>
+            </div>
+            <button onClick={() => { const v = !excludeFixed; setExcludeFixed(v); save({ excludeFixedFromDaily: v }); }}
+              className={cn("h-6 w-11 rounded-full transition-colors flex items-center px-0.5",
+                excludeFixed ? "bg-accent" : "bg-border")}>
+              <div className={cn("h-5 w-5 rounded-full bg-white shadow transition-transform", excludeFixed && "translate-x-5")} />
+            </button>
+          </div>
+
+          {/* Data & Backup */}
+          <div>
+            <label className="text-[10px] font-bold text-text3 uppercase tracking-wider mb-2 block">Data & Backup</label>
             <div className="space-y-2">
               <button onClick={() => { onClose(); setTimeout(() => document.dispatchEvent(new CustomEvent("open-report")), 100); }}
                 className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-sm font-bold text-white">
                 📊 Monthly Report
               </button>
               <div className="flex gap-2">
-                <button onClick={handleExportCSV}
-                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-xs font-semibold text-text2 hover:bg-surface2">
-                  <Download size={14} /> CSV (Excel)
+                <button onClick={handleExportCSV} className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-xs font-semibold text-text2 hover:bg-surface2">
+                  <Download size={14} /> CSV
                 </button>
-                <button onClick={handleExportJSON}
-                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-xs font-semibold text-text2 hover:bg-surface2">
+                <button onClick={handleExportJSON} className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-xs font-semibold text-text2 hover:bg-surface2">
                   <Download size={14} /> JSON Backup
+                </button>
+                <button onClick={handleImportJSON} className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-xs font-semibold text-text2 hover:bg-surface2">
+                  <Upload size={14} /> Restore
                 </button>
               </div>
             </div>
-            {exported && <p className="text-[11px] text-green font-semibold mt-1 anim-fade">✓ Downloaded!</p>}
+            {exported && <p className="text-[11px] text-green font-semibold mt-1 anim-fade">✓ Done!</p>}
           </div>
 
           {/* Privacy */}
           <div className="rounded-xl bg-surface2 p-3">
-            <p className="text-[11px] font-bold text-text2 mb-1">🔒 Your data is safe</p>
-            <p className="text-[10px] text-text3 leading-relaxed">
-              All data stored locally on your device. Cloud sync only when signed in with Google. No ads, no tracking, no selling data.
-            </p>
+            <p className="text-[11px] font-bold text-text2 mb-1">🔒 Privacy</p>
+            <p className="text-[10px] text-text3 leading-relaxed">All data on your device. Cloud sync only with Google. No ads, no tracking.</p>
           </div>
 
           {/* Google account */}
@@ -1630,10 +1706,7 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
                     <p className="text-sm font-bold text-text">{getCurrentUser()?.displayName}</p>
                     <p className="text-[10px] text-text3">{getCurrentUser()?.email}</p>
                   </div>
-                  <button onClick={() => { signOutUser(); onClose(); }}
-                    className="text-xs font-semibold text-red hover:bg-red-bg px-2.5 py-1.5 rounded-lg">
-                    Sign out
-                  </button>
+                  <button onClick={() => { signOutUser(); onClose(); }} className="text-xs font-semibold text-red hover:bg-red-bg px-2.5 py-1.5 rounded-lg">Sign out</button>
                 </div>
               ) : (
                 <button onClick={async () => { await signInWithGoogle(); }}
@@ -1644,7 +1717,21 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          <p className="text-[10px] text-text3 text-center">Paisa v4.0 · Made with ❤️</p>
+          {/* Clear all data */}
+          <div>
+            {showClearConfirm ? (
+              <div className="flex gap-2">
+                <button onClick={() => setShowClearConfirm(false)} className="flex-1 rounded-xl border border-border py-2.5 text-xs font-semibold text-text2">Cancel</button>
+                <button onClick={handleClearAll} className="flex-1 rounded-xl bg-red py-2.5 text-xs font-bold text-white">Yes, Delete Everything</button>
+              </div>
+            ) : (
+              <button onClick={() => setShowClearConfirm(true)} className="w-full text-center text-[11px] text-text3 hover:text-red transition-colors py-2">
+                Clear all data...
+              </button>
+            )}
+          </div>
+
+          <p className="text-[10px] text-text3 text-center">Paisa v5.0 · Made in India 🇮🇳</p>
         </div>
       </div>
     </div>
